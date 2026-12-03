@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interactive 3D neon model of the intramolecular SN2 then E1 rearrangement of a 3-(chloromethyl)penam with DBN.">
+<title>Chuyển vị Penam SN2–E1</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a glowing 3D "reactor screen" on the left, a control console docked right (stacked under it on phones). Single neon-dark look by design. */
+:root{
+  --bg:#07040f;
+  --screen:#04020a;
+  --panel:#0d0820;
+  --panel-2:#140c2c;
+  --line:#2b2052;
+  --fg:#f0ebff;
+  --muted:#a69dd2;
+  --magenta:#ff2fd0;
+  --cyan:#22f3ff;
+  --lime:#b6ff2e;
+  --amber:#ffd12e;
+  --orange:#ff8a1f;
+  --violet:#9d7bff;
+  --pink:#ff2f7a;
+  --ink:#07040f;
+  --glow-c:rgba(34,243,255,.35);
+  --glow-m:rgba(255,47,208,.35);
+  --f-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
+  --f-body:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;
+  padding-block:16px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  overflow:hidden;
+}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 384px;gap:16px}
+
+/* ---------- 3D screen ---------- */
+.viewport{position:relative;min-height:0;min-width:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--screen);
+  box-shadow:0 0 0 1px rgba(255,47,208,.10),0 0 60px rgba(157,123,255,.12)}
+#scene{position:absolute;inset:0}
+#scene canvas{display:block;touch-action:none;cursor:grab}
+#scene canvas:active{cursor:grabbing}
+.labels{position:absolute;inset:0;pointer-events:none}
+.hud{position:absolute;left:18px;top:16px;right:18px;pointer-events:none;display:grid;gap:4px;max-width:560px}
+.eyebrow{font:600 11px/1 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 10px var(--glow-c)}
+.hud h1{margin:0;font:700 clamp(24px,3.4vw,40px)/1.05 var(--f-display);letter-spacing:.01em;text-wrap:balance;
+  background:linear-gradient(90deg,var(--magenta),var(--violet) 45%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(255,47,208,.45))}
+.hud p{margin:0;color:var(--muted);font-size:13px;max-width:46ch}
+.hint{position:absolute;left:18px;bottom:14px;font:400 11px/1.4 var(--f-mono);color:var(--muted);pointer-events:none;letter-spacing:.04em}
+.tip{position:absolute;z-index:5;max-width:260px;padding:8px 10px;border-radius:10px;background:rgba(13,8,32,.92);border:1px solid var(--c,var(--cyan));
+  box-shadow:0 0 18px -4px var(--c,var(--cyan));font-size:12.5px;line-height:1.45;pointer-events:none}
+.tip b{font-family:var(--f-mono);color:var(--c,var(--cyan))}
+
+/* 3D labels */
+.lbl{display:inline-block;transform:translate(15px,-17px);font:600 11.5px/1 var(--f-mono);color:var(--c);letter-spacing:.03em;white-space:nowrap;
+  text-shadow:0 0 6px var(--c),0 0 14px var(--c);transition:opacity .2s}
+.chg{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;transform:translate(-17px,-19px);
+  font:700 14px/1 var(--f-mono);color:var(--ink);background:var(--c);box-shadow:0 0 10px var(--c),0 0 24px var(--c)}
+.tag3d{display:inline-block;font:500 10.5px/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap;opacity:.85}
+
+/* ---------- console ---------- */
+.panel{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
+.block{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.block h3{margin:0 0 10px;font:600 11px/1 var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stage{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);border-radius:10px;padding:8px 6px;cursor:pointer;
+  display:grid;gap:4px;justify-items:center;font:500 11.5px/1.2 var(--f-body);text-align:center;transition:border-color .2s,box-shadow .2s,transform .1s}
+.stage .n{font:700 16px/1 var(--f-display);color:var(--c)}
+.stage:hover{border-color:var(--c)}
+.stage:active{transform:translateY(1px)}
+.stage[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 18px -2px var(--c);background:linear-gradient(180deg,rgba(255,255,255,.04),transparent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+.transport{display:flex;gap:6px;align-items:center;margin-top:12px}
+.tbtn{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);border-radius:10px;height:38px;min-width:38px;padding:0 10px;cursor:pointer;
+  font:600 15px/1 var(--f-display)}
+.tbtn:hover{border-color:var(--violet)}
+#play{flex:1;font:700 14px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;border:0;color:var(--ink);
+  background:linear-gradient(90deg,var(--magenta),var(--violet),var(--cyan));box-shadow:0 0 22px -4px var(--magenta)}
+.track{position:relative;margin-top:14px;padding-bottom:22px}
+#t{width:100%;appearance:none;-webkit-appearance:none;height:6px;border-radius:6px;cursor:pointer;
+  background:linear-gradient(90deg,var(--cyan),var(--amber) 33%,var(--magenta) 66%,var(--lime))}
+#t::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 3px var(--ink),0 0 14px var(--fg)}
+#t::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--fg);box-shadow:0 0 0 3px var(--ink),0 0 14px var(--fg)}
+.ticks{position:absolute;left:9px;right:9px;bottom:0;height:16px;font:500 10px/1 var(--f-mono);color:var(--muted);letter-spacing:.06em}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;top:4px}
+
+.card .tag{margin:0;font:600 11px/1.3 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c,var(--cyan))}
+.card h2{margin:6px 0 8px;font:700 20px/1.2 var(--f-display);text-wrap:balance}
+.card p.body{margin:0;color:var(--fg);opacity:.9;font-size:13.5px;line-height:1.6}
+.chips{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.chips li{font:500 11.5px/1 var(--f-mono);padding:6px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chips li.form{border-color:var(--lime);color:var(--lime);box-shadow:0 0 10px -4px var(--lime)}
+.chips li.break{border-color:var(--pink);color:var(--pink);box-shadow:0 0 10px -4px var(--pink)}
+.chips li.q{border-color:var(--amber);color:var(--amber)}
+.card .next{margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+.card .next b{color:var(--fg);font-weight:600}
+
+#energy{display:block;width:100%;height:150px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.opts label{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+.opts input{accent-color:var(--magenta);width:16px;height:16px}
+.legend{display:flex;flex-wrap:wrap;gap:10px 14px;font:500 12px/1 var(--f-mono)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.note{margin:0;font-size:12px;color:var(--muted);line-height:1.5}
+.reset{margin-top:10px;width:100%}
+
+@media (max-width: 860px){
+  html,body{height:auto}
+  body{overflow:auto}
+  .app{height:auto;grid-template-columns:minmax(0,1fr)}
+  .viewport{height:58svh;min-height:360px}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion: reduce){ .stage,.lbl{transition:none} }
+</style>
+
+<div class="app">
+  <section class="viewport" aria-label="Mô hình 3D tương tác của cơ chế phản ứng">
+    <div id="scene"></div>
+    <header class="hud">
+      <span class="eyebrow">Cơ chế phản ứng · penam + DBN</span>
+      <h1>SN2 nội vòng → E1</h1>
+      <p>S tấn công CH₂–Cl trong cùng phân tử, ion sulfoni vòng 4 mở ra thành cacbocation, rồi DBN tách H⁺.</p>
+    </header>
+    <div class="tip" id="tip" hidden></div>
+    <div class="hint">Kéo: xoay · Cuộn: phóng to · Chuột phải: dời · Bấm nguyên tử: xem vai trò, nhắm camera</div>
+  </section>
+
+  <aside class="panel">
+    <div class="block">
+      <h3>Các giai đoạn</h3>
+      <div class="stages" id="stages">
+        <button class="stage" id="st0" data-k="0" style="--c:var(--cyan)"><span class="n">0</span>Chất đầu</button>
+        <button class="stage" id="st1" data-k="1" style="--c:var(--amber)"><span class="n">1</span>Ion sulfoni</button>
+        <button class="stage" id="st2" data-k="2" style="--c:var(--magenta)"><span class="n">2</span>Cacbocation</button>
+        <button class="stage" id="st3" data-k="3" style="--c:var(--lime)"><span class="n">3</span>Sản phẩm</button>
+      </div>
+      <div class="transport">
+        <button class="tbtn" id="prev" aria-label="Giai đoạn trước">‹</button>
+        <button class="tbtn" id="play">▶ Phát</button>
+        <button class="tbtn" id="next" aria-label="Giai đoạn sau">›</button>
+      </div>
+      <div class="track">
+        <input id="t" type="range" min="0" max="3" step="0.001" value="0" aria-label="Tọa độ phản ứng">
+        <div class="ticks">
+          <span style="left:16.66%">SN2</span>
+          <span style="left:50%">E1 · chậm</span>
+          <span style="left:83.33%">E1 · nhanh</span>
+        </div>
+      </div>
+    </div>
+
+    <article class="block card" id="card">
+      <p class="tag" id="cardTag"></p>
+      <h2 id="cardTitle"></h2>
+      <p class="body" id="cardText"></p>
+      <ul class="chips" id="cardChips"></ul>
+      <p class="next" id="cardNext"></p>
+    </article>
+
+    <div class="block">
+      <h3>Giản đồ năng lượng (định tính)</h3>
+      <canvas id="energy" aria-label="Giản đồ năng lượng theo tọa độ phản ứng"></canvas>
+    </div>
+
+    <div class="block">
+      <h3>Hiển thị</h3>
+      <div class="opts">
+        <label><input type="checkbox" id="optArrows" checked> Mũi tên e⁻</label>
+        <label><input type="checkbox" id="optLabels" checked> Nhãn nguyên tử</label>
+        <label><input type="checkbox" id="optRotate" checked> Tự xoay</label>
+        <label><input type="checkbox" id="optH" checked> Hiện H phụ</label>
+        <label><input type="checkbox" id="optBloom" checked> Phát sáng neon</label>
+      </div>
+      <button class="tbtn reset" id="reset">Đặt lại góc nhìn</button>
+    </div>
+
+    <div class="block">
+      <h3>Màu nguyên tố</h3>
+      <div class="legend">
+        <span style="--c:#22f3ff"><i></i>C</span>
+        <span style="--c:#6b7bff"><i></i>N</span>
+        <span style="--c:#ff2f7a"><i></i>O</span>
+        <span style="--c:#ffe62e"><i></i>S</span>
+        <span style="--c:#5cff3a"><i></i>Cl</span>
+        <span style="--c:#f2eeff"><i></i>H</span>
+        <span style="--c:#ff9a1f"><i></i>DBN</span>
+      </div>
+      <p class="note" style="margin-top:10px">Hình học là gần đúng để minh họa, không phải kết quả tính toán lượng tử. Mũi tên cong = dịch chuyển một cặp electron; hai chấm sáng chạy trên mũi tên là cặp electron đó.</p>
+    </div>
+  </aside>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const $ = s => document.querySelector(s);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = f => f * f * (3 - 2 * f);
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= Molecule data ================= */
+const EL = {
+  C:  { color: 0x22f3ff, r: 0.30 },
+  N:  { color: 0x6b7bff, r: 0.31 },
+  O:  { color: 0xff2f7a, r: 0.30 },
+  S:  { color: 0xffe62e, r: 0.43 },
+  Cl: { color: 0x5cff3a, r: 0.45 },
+  H:  { color: 0xf2eeff, r: 0.17 },
+  B:  { color: 0xff9a1f, r: 0.36 },
+};
+const INFO_SIDE = 'Mạch nhánh phenoxyacetamiđo (giống penicillin V), không tham gia phản ứng.';
+const INFO_LACTAM = 'Vòng β‑lactam 4 cạnh, giữ nguyên trong suốt phản ứng.';
+
+const A = {}, ATOMS = [];
+function atom(id, el, pos, o = {}) {
+  const p = Array.isArray(pos) ? pos : [pos, pos, pos, pos];
+  const a = { id, el, pos: p, cur: p[0].clone(), ...o };
+  A[id] = a; ATOMS.push(a); return a;
+}
+// β-lactam + bridgehead
+atom('N4', 'N', V(0, 0, 0), { label: 'N4', info: 'N4 · nitơ đầu cầu, chung cho vòng β‑lactam và vòng 5 cạnh.' });
+atom('C5', 'C', V(0, 1.55, 0), { label: 'C5', info: 'C5 · cacbon đầu cầu, liên kết với S1.' });
+atom('C6', 'C', V(-1.55, 1.55, 0), { info: INFO_LACTAM });
+atom('C7', 'C', V(-1.55, 0, 0), { info: 'C7 · cacbonyl của β‑lactam.' });
+atom('O7', 'O', V(-2.45, -0.85, 0), { label: 'O', info: 'O của C=O β‑lactam.' });
+atom('H5', 'H', V(0.15, 2.05, -0.98), { h: true, info: 'H ở C5.' });
+atom('H6', 'H', V(-1.7, 1.95, -1.0), { h: true, info: 'H ở C6.' });
+// reacting centre (4 stages: reactant, sulfonium, carbocation, product)
+atom('S1', 'S', [V(1.35, 2.3, 0.6), V(1.55, 1.75, 0.95), V(1.45, 2.0, 0.85), V(1.4, 2.05, 0.8)],
+  { label: 'S1', info: 'S1 · lưu huỳnh thioether. Là nucleophin nội phân tử ở bước SN2, sau đó là nhóm rời đi (dạng sulfoni) ở bước E1.' });
+atom('C2', 'C', [V(2.45, 0.75, 0.55), V(2.65, 0.55, 0.15), V(2.75, -0.35, -0.75), V(2.45, -0.45, -0.55)],
+  { label: 'C2', info: 'C2 · cacbon mang hai nhóm CH₃. Khi liên kết S1–C2 đứt, nó thành cacbocation bậc ba.' });
+atom('Me1', 'C', [V(3.5, 1.0, 1.6), V(3.6, 1.2, 0.9), V(3.75, 0.75, -0.85), V(3.55, 0.55, -0.75)],
+  { label: 'CH₃', info: 'CH₃ (gem‑đimetyl) · ổn định cacbocation bằng siêu liên hợp.' });
+atom('Me2', 'C', [V(3.2, 0.5, -0.75), V(3.4, 0.0, -0.9), V(3.15, -1.55, -1.4), V(2.95, -1.55, -1.25)],
+  { label: 'CH₃', info: 'CH₃ (gem‑đimetyl) · ổn định cacbocation bằng siêu liên hợp.' });
+atom('C3', 'C', [V(1.3, -0.65, 0.2), V(1.35, -0.6, 0.25), V(1.35, -0.55, 0.3), V(1.3, -0.5, 0.2)],
+  { label: 'C3', info: 'C3 · cacbon β so với C⁺. Mất H⁺ để tạo liên kết đôi C3=C2.' });
+atom('C9', 'C', [V(1.95, -1.05, 1.55), V(2.05, -0.25, 1.7), V(2.0, 0.3, 1.6), V(1.95, 0.3, 1.55)],
+  { label: 'CH₂', info: 'CH₂ · trung tâm bị S1 tấn công từ phía sau (SN2), đối diện với Cl.' });
+atom('Cl', 'Cl', [V(2.26, -2.76, 2.04), V(2.9, -4.6, 3.4), V(3.6, -5.6, 4.3), V(4.0, -6.2, 4.8)],
+  { label: 'Cl', info: 'Cl · nhóm rời đi ở bước SN2, thành ion Cl⁻.' });
+atom('H3', 'H', [V(0.95, -1.35, -0.65), V(0.95, -1.3, -0.62), V(0.95, -1.3, -0.6), V(0.55, -2.6, -1.6)],
+  { label: 'H', info: 'H ở C3 · bị DBN lấy đi ở bước cuối của E1.' });
+atom('B', 'B', [V(-0.6, -6.0, -3.8), V(-0.1, -5.0, -3.1), V(0.35, -3.3, -2.0), V(0.3, -3.45, -2.35)],
+  { label: 'DBN', info: 'DBN (1,5‑điazabixiclo[4.3.0]non‑5‑en) · bazơ amiđin. N sp² dùng cặp e tự do nhận H⁺.' });
+// side chain PhOCH2C(=O)NH–
+atom('Nam', 'N', V(-2.4, 2.65, 0.45), { label: 'NH', info: INFO_SIDE });
+atom('HN', 'H', V(-1.95, 3.5, 0.95), { h: true, info: INFO_SIDE });
+atom('Cam', 'C', V(-3.75, 2.75, 0.2), { info: INFO_SIDE });
+atom('Oam', 'O', V(-4.45, 1.75, -0.1), { label: 'O', info: INFO_SIDE });
+atom('Cm', 'C', V(-4.35, 4.15, 0.35), { info: INFO_SIDE });
+atom('Oe', 'O', V(-5.75, 4.2, 0.1), { label: 'O', info: INFO_SIDE });
+{
+  const d = V(-0.86, 0.51, 0).normalize();
+  const w = V(0.4, 0.68, -0.6); w.addScaledVector(d, -w.dot(d)).normalize();
+  const ipso = A.Oe.pos[0].clone().addScaledVector(d, 1.37);
+  const cen = ipso.clone().addScaledVector(d, 1.39);
+  for (let i = 0; i < 6; i++) {
+    const th = Math.PI + i * Math.PI / 3;
+    atom('Ph' + i, 'C', cen.clone().addScaledVector(d, 1.39 * Math.cos(th)).addScaledVector(w, 1.39 * Math.sin(th)), { info: 'Vòng phenyl · ' + INFO_SIDE });
+  }
+}
+
+const BONDS = [];
+const bond = (a, b, o = 1) => BONDS.push({ a, b, o: Array.isArray(o) ? o : [o, o, o, o] });
+bond('N4', 'C5'); bond('C5', 'C6'); bond('C6', 'C7'); bond('C7', 'N4'); bond('C7', 'O7', 2);
+bond('N4', 'C3'); bond('C5', 'S1'); bond('C2', 'Me1'); bond('C2', 'Me2'); bond('C3', 'C9');
+bond('C5', 'H5'); bond('C6', 'H6');
+bond('C6', 'Nam'); bond('Nam', 'HN'); bond('Nam', 'Cam'); bond('Cam', 'Oam', 2); bond('Cam', 'Cm'); bond('Cm', 'Oe'); bond('Oe', 'Ph0');
+for (let i = 0; i < 6; i++) bond('Ph' + i, 'Ph' + ((i + 1) % 6), i % 2 === 0 ? 2 : 1);
+// bonds that change: [reactant, sulfonium, carbocation, product]
+bond('S1', 'C2', [1, 1, 0, 0]);
+bond('S1', 'C9', [0, 1, 1, 1]);
+bond('C9', 'Cl', [1, 0, 0, 0]);
+bond('C2', 'C3', [1, 1, 1, 2]);
+bond('C3', 'H3', [1, 1, 1, 0]);
+bond('B', 'H3', [0, 0, 0, 1]);
+
+const CHARGES = { S1: [0, 1, 0, 0], Cl: [0, -1, -1, -1], C2: [0, 0, 1, 0], B: [0, 0, 0, 1] };
+
+const mid = (P, a, b) => P[a].clone().add(P[b]).multiplyScalar(0.5);
+const toward = (P, a, b, d) => P[a].clone().add(P[b].clone().sub(P[a]).normalize().multiplyScalar(d));
+const side = (P, a, v, d) => P[a].clone().add(v.clone().normalize().multiplyScalar(d));
+// electron-pushing arrows; ARROWS[k] is shown for the step k → k+1
+const ARROWS = [
+  [
+    { color: 0xff2fd0, from: P => toward(P, 'S1', 'C9', 0.55), to: P => toward(P, 'C9', 'S1', 0.48), hint: V(1, 0.1, 0.5) },
+    { color: 0x9d7bff, from: P => mid(P, 'C9', 'Cl'), to: P => side(P, 'Cl', V(1, 0.4, 0.2), 0.62), hint: V(1, 0, 0) },
+  ],
+  [
+    { color: 0xffd12e, from: P => mid(P, 'S1', 'C2'), to: P => side(P, 'S1', V(0.8, 0.75, 0.3), 0.62), hint: V(1, 1, 0.3) },
+  ],
+  [
+    { color: 0xff8a1f, from: P => toward(P, 'B', 'H3', 0.5), to: P => toward(P, 'H3', 'B', 0.3), hint: V(-1, 0, 0.6) },
+    { color: 0xb6ff2e, from: P => mid(P, 'C3', 'H3'), to: P => mid(P, 'C3', 'C2').add(V(0, -0.22, -0.25)), hint: V(0.3, -1, -0.5) },
+  ],
+];
+const ACTIVE = [['S1', 'C9', 'Cl'], ['S1', 'C2'], ['B', 'H3', 'C3', 'C2']];
+
+/* ================= Text ================= */
+const STAGE_CARDS = [
+  { c: 'var(--cyan)', tag: 'Trạng thái 0', title: 'Chất đầu: penam 3‑(clometyl)',
+    text: 'Khung penam gồm vòng β‑lactam ghép với vòng thiazoliđin, mạch nhánh phenoxyacetamiđo như penicillin V. Ở C3, nhóm COOH được thay bằng CH₂–Cl. S1 còn cặp electron tự do và nằm đủ gần CH₂ để tấn công từ phía sau liên kết C–Cl.',
+    chips: [['', 'S1: cặp e tự do'], ['', 'C–Cl phân cực'], ['', 'gem‑đimetyl ở C2']] },
+  { c: 'var(--amber)', tag: 'Trạng thái 1 · trung gian', title: 'Ion sulfoni hai vòng',
+    text: 'S1 mang điện tích dương và có ba liên kết (C5, C2, CH₂). Vòng mới S1–C2–C3–CH₂ chỉ có 4 cạnh nên rất căng. Sulfoni là nhóm rời đi tốt, chuẩn bị cho bước E1.',
+    chips: [['q', 'S⁺ ba liên kết'], ['', 'vòng 4 cạnh căng'], ['', 'Cl⁻ là ion đối']] },
+  { c: 'var(--magenta)', tag: 'Trạng thái 2 · trung gian', title: 'Cacbocation bậc ba',
+    text: 'C2 lai hóa sp², ba nhóm thế nằm trong một mặt phẳng, obitan p trống vuông góc với mặt phẳng đó. H ở C3 (vị trí β) xen phủ được với obitan p trống nên dễ bị bazơ lấy đi.',
+    chips: [['q', 'C2⁺ sp² phẳng'], ['', 'H‑β ở C3'], ['', 'DBN tiến lại gần']] },
+  { c: 'var(--lime)', tag: 'Trạng thái 3', title: 'Sản phẩm: nhóm isopropyliđen ở C3',
+    text: 'Vòng 5 cạnh đã sắp xếp lại: S1 giờ nối với nhóm CH₂ cũ, còn C2 thành một đầu của nhóm isopropyliđen C=C(CH₃)₂ gắn ở C3. Vòng β‑lactam và mạch nhánh không đổi. Sản phẩm phụ là muối DBN‑H⁺ Cl⁻.',
+    chips: [['form', 'C3=C(CH₃)₂'], ['', 'S trung hòa'], ['', 'DBN‑H⁺ Cl⁻']] },
+];
+const STEP_CARDS = [
+  { c: 'var(--magenta)', tag: 'Bước 1 · SN2 nội vòng', title: 'S1 tấn công CH₂, Cl⁻ rời đi',
+    text: 'Một giai đoạn, đồng bộ: cặp electron của S1 đi vào obitan σ* của C–Cl từ phía đối diện Cl. Ở trạng thái chuyển tiếp, liên kết S···C đang hình thành và C···Cl đang đứt cùng lúc (liên kết mờ nhấp nháy). Nucleophin và chất nền cùng một phân tử nên đây là phản ứng nội phân tử.',
+    chips: [['form', '+ S1–CH₂'], ['break', '− CH₂–Cl'], ['q', 'S1 → S⁺'], ['', 'Cl → Cl⁻']] },
+  { c: 'var(--amber)', tag: 'Bước 2 · E1, ion hóa (chậm)', title: 'Liên kết S1–C2 đứt dị li',
+    text: 'Cặp electron của liên kết S1–C2 dồn về S, trung hòa S⁺. C2 thành cacbocation bậc ba, được hai CH₃ và C3 ổn định. Đây là bước quyết định tốc độ của E1: tốc độ chỉ phụ thuộc nồng độ ion sulfoni, không phụ thuộc bazơ. Sức căng vòng 4 cạnh được giải phóng, khung khép lại thành vòng S1–CH₂–C3–N4–C5.',
+    chips: [['break', '− S1–C2'], ['q', 'S⁺ → S'], ['q', 'C2 → C⁺']] },
+  { c: 'var(--lime)', tag: 'Bước 3 · E1, tách H⁺ (nhanh)', title: 'DBN lấy H⁺, tạo liên kết đôi C3=C2',
+    text: 'DBN dùng cặp electron trên N sp² nhận proton ở C3. Cặp electron của liên kết C3–H chuyển thành liên kết π C3=C2 và dập tắt điện tích dương. Anken tạo thành là anken bốn lần thế, bền nhất (đúng quy tắc Zaitsev).',
+    chips: [['break', '− C3–H'], ['form', '+ π C3=C2'], ['q', 'DBN → DBN‑H⁺']] },
+];
+
+/* ================= Three.js scene ================= */
+const host = $('#scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x04020a, 1);
+host.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.className = 'labels';
+host.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x04020a, 0.017);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.autoRotate = !reduceMotion; controls.autoRotateSpeed = 0.6;
+controls.minDistance = 5; controls.maxDistance = 48;
+$('#optRotate').checked = controls.autoRotate;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 1.0, 0.55, 0.12);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(5, 8, 10); scene.add(sun);
+const pl1 = new THREE.PointLight(0xff2fd0, 90, 50); pl1.position.set(-9, 5, 6); scene.add(pl1);
+const pl2 = new THREE.PointLight(0x22f3ff, 90, 50); pl2.position.set(9, -4, 7); scene.add(pl2);
+
+// synthwave floor + stars
+const grid = new THREE.GridHelper(160, 64, 0xff2fd0, 0x3a1f7a);
+grid.position.y = -10; grid.material.transparent = true; grid.material.opacity = 0.45; scene.add(grid);
+{
+  const n = 1400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const pal = [0xff2fd0, 0x22f3ff, 0xb6ff2e, 0x9d7bff, 0xffd12e].map(c => new THREE.Color(c));
+  for (let i = 0; i < n; i++) {
+    const r = 45 + Math.random() * 60, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    pos.set([r * Math.sin(ph) * Math.cos(th), Math.abs(r * Math.cos(ph)) * 0.8 - 6, r * Math.sin(ph) * Math.sin(th)], i * 3);
+    const c = pal[i % pal.length]; col.set([c.r, c.g, c.b], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.35, vertexColors: true, transparent: true, opacity: 0.8, fog: false })));
+}
+
+const mol = new THREE.Group();
+mol.position.set(1.4, -0.2, -0.2);
+scene.add(mol);
+
+function cssLabel(text, cls, color) {
+  const wrap = document.createElement('div');
+  const s = document.createElement('span');
+  s.className = cls; s.textContent = text; s.style.setProperty('--c', color);
+  wrap.appendChild(s);
+  return { obj: new CSS2DObject(wrap), el: s, wrap };
+}
+
+const sphereGeo = new THREE.SphereGeometry(1, 32, 20);
+const atomMeshes = [];
+for (const a of ATOMS) {
+  const e = EL[a.el];
+  const mat = new THREE.MeshStandardMaterial({ color: e.color, emissive: e.color, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.1 });
+  const m = new THREE.Mesh(sphereGeo, mat);
+  m.scale.setScalar(e.r); m.userData.atom = a; a.mesh = m; mol.add(m); atomMeshes.push(m);
+  if (a.label) { const L = cssLabel(a.label, 'lbl', hex(e.color)); m.add(L.obj); a.lbl = L; }
+  if (CHARGES[a.id]) { const L = cssLabel('', 'chg', a.id === 'Cl' ? '#5cff3a' : a.id === 'B' ? '#ff9a1f' : a.id === 'S1' ? '#ffd12e' : '#ff2fd0'); m.add(L.obj); a.chg = L; }
+}
+// region tags
+const tagLactam = cssLabel('β‑lactam', 'tag3d', '#a69dd2'); mol.add(tagLactam.obj); tagLactam.obj.position.set(-0.78, 0.78, -0.6);
+const tagSide = cssLabel('PhOCH₂CONH–', 'tag3d', '#a69dd2'); mol.add(tagSide.obj); tagSide.obj.position.copy(A.Ph3.pos[0]).add(V(-0.6, 0.9, 0));
+
+// DBN body: wireframe cage behind the basic N
+const dbnCage = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1),
+  new THREE.MeshBasicMaterial({ color: 0xff9a1f, wireframe: true, transparent: true, opacity: 0.55, toneMapped: false }));
+const dbnCore = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 16),
+  new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.18, toneMapped: false }));
+dbnCage.add(dbnCore); mol.add(dbnCage);
+
+// bonds: 2 lines × 2 halves, each half coloured by its atom
+const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+const bondMat = c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.4, transparent: true });
+for (const b of BONDS) {
+  const ca = EL[A[b.a].el].color, cb = EL[A[b.b].el].color;
+  b.parts = [0, 1].map(() => [ca, cb].map(c => { const m = new THREE.Mesh(cylGeo, bondMat(c)); mol.add(m); return m; }));
+}
+
+const UP = V(0, 1, 0);
+const _d = new THREE.Vector3();
+function placeCyl(mesh, p1, p2, r) {
+  _d.subVectors(p2, p1);
+  const len = _d.length();
+  mesh.position.addVectors(p1, p2).multiplyScalar(0.5);
+  mesh.scale.set(r, len, r);
+  mesh.quaternion.setFromUnitVectors(UP, _d.normalize());
+}
+
+// arrows
+function makeArrow(def) {
+  const mat = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, toneMapped: false, depthWrite: false });
+  const g = new THREE.Group();
+  const tube = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 18), mat);
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, toneMapped: false, depthWrite: false });
+  const dots = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), dotMat));
+  g.add(tube, head, ...dots); g.renderOrder = 10; mol.add(g);
+  return { def, g, tube, head, dots, mat, dotMat };
+}
+const arrowObjs = ARROWS.map(list => list.map(makeArrow));
+
+function updateArrow(ar, P, prog, op, now) {
+  const p0 = ar.def.from(P), p2 = ar.def.to(P);
+  const chord = p2.clone().sub(p0), L = chord.length(), cn = chord.clone().normalize();
+  const h = ar.def.hint.clone(); h.addScaledVector(cn, -h.dot(cn));
+  if (h.lengthSq() < 1e-4) h.set(0, 0, 1);
+  h.normalize();
+  const c = p0.clone().add(p2).multiplyScalar(0.5).addScaledVector(h, 0.32 * L + 0.4);
+  const curve = new THREE.QuadraticBezierCurve3(p0, c, p2);
+  const pe = Math.max(0.03, prog), N = 36, pts = [];
+  for (let i = 0; i <= N; i++) pts.push(curve.getPoint((i / N) * pe));
+  ar.tube.geometry.dispose();
+  ar.tube.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N, 0.05, 8, false);
+  const tip = curve.getPoint(pe), tan = curve.getTangent(pe).normalize();
+  ar.head.position.copy(tip).addScaledVector(tan, -0.21);
+  ar.head.quaternion.setFromUnitVectors(UP, tan);
+  ar.head.visible = prog > 0.12;
+  ar.mat.opacity = op;
+  const u = ((now * 0.45) % 1) * pe;
+  const p = curve.getPoint(u), tu = curve.getTangent(u).normalize();
+  const perp = tu.clone().cross(h).normalize().multiplyScalar(0.09);
+  ar.dots[0].position.copy(p).add(perp);
+  ar.dots[1].position.copy(p).sub(perp);
+  ar.dotMat.opacity = op * clamp(prog * 2, 0, 1);
+  ar.g.visible = true;
+}
+
+/* ================= State & animation ================= */
+const S = { t: 0, playing: false, target: null, dwell: 0 };
+const PLAY_SPEED = 0.38, SEEK_SPEED = 0.75, DWELL = 1.8;
+let showArrows = true, showH = true, bloomOn = true;
+let activeStep = -1, drawStart = 0;
+
+function advance(dt) {
+  if (S.playing) {
+    if (S.dwell > 0) { S.dwell -= dt; return; }
+    const prev = S.t;
+    S.t = Math.min(3, S.t + dt * PLAY_SPEED);
+    if (Math.floor(S.t) > Math.floor(prev) || S.t >= 3) {
+      S.t = Math.floor(S.t); S.dwell = DWELL;
+      if (S.t >= 3) S.playing = false;
+    }
+  } else if (S.target !== null) {
+    const d = S.target - S.t, step = SEEK_SPEED * dt;
+    if (Math.abs(d) <= step) { S.t = S.target; S.target = null; } else S.t += Math.sign(d) * step;
+  }
+}
+
+const P = {};
+const _cam = new THREE.Vector3(), _m = new THREE.Vector3(), _perp = new THREE.Vector3(), _o = new THREE.Vector3();
+const _a1 = new THREE.Vector3(), _b1 = new THREE.Vector3(), _mid = new THREE.Vector3();
+
+function updateScene(now) {
+  const t = S.t;
+  const k = Math.min(2, Math.floor(t)), f = clamp(t - k, 0, 1), e = smooth(f);
+  const transitioning = f > 0.001 && f < 0.999;
+
+  const step = t < 2.9995 ? Math.min(2, Math.floor(t + 1e-4)) : -1;
+  if (step !== activeStep) { activeStep = step; drawStart = now; }
+  const prog = clamp((now - drawStart) / 0.85, 0, 1);
+
+  // arrow opacity per step
+  const stepOp = [0, 1, 2].map(s => {
+    const g = t - s;
+    if (g < 0 || g >= 1 || t >= 2.9995) return 0;
+    return g < 0.5 ? 1 : Math.max(0, 1 - (g - 0.5) / 0.35);
+  });
+
+  // atoms
+  for (const a of ATOMS) {
+    a.cur.lerpVectors(a.pos[k], a.pos[k + 1], e);
+    P[a.id] = a.cur;
+    a.mesh.position.copy(a.cur);
+    let s = EL[a.el].r;
+    if (!reduceMotion) ACTIVE.forEach((ids, i) => { if (ids.includes(a.id)) s *= 1 + 0.12 * stepOp[i] * (0.5 + 0.5 * Math.sin(now * 5)); });
+    a.mesh.scale.setScalar(s);
+    a.mesh.visible = !(a.h && !showH);
+    if (a.chg) {
+      const q = CHARGES[a.id], c = q[k] + (q[k + 1] - q[k]) * e;
+      a.chg.el.textContent = c > 0 ? '+' : '−';
+      a.chg.wrap.style.opacity = Math.abs(c).toFixed(2);
+    }
+  }
+
+  // DBN cage
+  const away = P.B.clone().sub(P.C3).normalize();
+  dbnCage.position.copy(P.B).addScaledVector(away, 1.25);
+  dbnCage.rotation.y = now * 0.4; dbnCage.rotation.x = now * 0.23;
+
+  // bonds
+  mol.worldToLocal(_cam.copy(camera.position));
+  for (const b of BONDS) {
+    const A1 = A[b.a], B1 = A[b.b];
+    const hidden = (A1.h && !showH) || (B1.h && !showH);
+    const o = b.o[k] + (b.o[k + 1] - b.o[k]) * e;
+    const prim = hidden ? 0 : clamp(o, 0, 1), sec = hidden ? 0 : clamp(o - 1, 0, 1);
+    const pa = A1.cur, pb = B1.cur;
+    _m.addVectors(pa, pb).multiplyScalar(0.5);
+    _perp.subVectors(pb, pa).normalize().cross(_o.subVectors(_cam, _m)).normalize();
+    const partial = prim > 0.01 && prim < 0.99;
+    const lines = [
+      { on: prim, off: -0.105 * sec, r: (0.085 - 0.03 * sec) * (partial ? 0.55 + 0.45 * prim : 1) },
+      { on: sec, off: 0.105 * sec, r: 0.055 },
+    ];
+    lines.forEach((L, i) => {
+      const [h1, h2] = b.parts[i];
+      const vis = L.on > 0.01;
+      h1.visible = h2.visible = vis;
+      if (!vis) return;
+      _a1.copy(pa).addScaledVector(_perp, L.off);
+      _b1.copy(pb).addScaledVector(_perp, L.off);
+      _mid.addVectors(_a1, _b1).multiplyScalar(0.5);
+      placeCyl(h1, _a1, _mid, L.r); placeCyl(h2, _mid, _b1, L.r);
+      const isPartial = i === 0 ? partial : (sec > 0.01 && sec < 0.99);
+      const pulse = isPartial ? 0.55 + 0.45 * Math.sin(now * 9) : 1;
+      const op = isPartial ? (0.25 + 0.65 * L.on) * pulse : 1;
+      for (const h of [h1, h2]) { h.material.opacity = op; h.material.emissiveIntensity = isPartial ? 1.4 : 0.35; }
+    });
+  }
+
+  // arrows
+  arrowObjs.forEach((list, s) => list.forEach(ar => {
+    const op = showArrows ? stepOp[s] : 0;
+    if (op <= 0.01) { ar.g.visible = false; return; }
+    updateArrow(ar, P, prog, op, now);
+  }));
+
+  void transitioning;
+}
+
+/* ================= UI ================= */
+const slider = $('#t'), playBtn = $('#play');
+const stageBtns = [0, 1, 2, 3].map(i => $('#st' + i));
+let cardKey = '';
+function setCard(t) {
+  const r = Math.round(t), near = Math.abs(t - r) < 0.03;
+  const key = near ? 's' + r : 'x' + Math.floor(t);
+  if (key === cardKey) return;
+  cardKey = key;
+  const d = near ? STAGE_CARDS[r] : STEP_CARDS[Math.floor(t)];
+  const card = $('#card'); card.style.setProperty('--c', d.c);
+  $('#cardTag').textContent = d.tag;
+  $('#cardTitle').textContent = d.title;
+  $('#cardText').textContent = d.text;
+  const ul = $('#cardChips'); ul.textContent = '';
+  for (const [cls, txt] of d.chips) { const li = document.createElement('li'); if (cls) li.className = cls; li.textContent = txt; ul.appendChild(li); }
+  const nx = $('#cardNext');
+  if (near && r < 3) nx.innerHTML = 'Mũi tên cong đang chỉ bước tiếp theo: <b>' + STEP_CARDS[r].tag + '</b>. Bấm ▶ hoặc ›.';
+  else if (near) nx.innerHTML = 'Hết cơ chế. Bấm <b>↻ Xem lại</b> để chạy lại từ đầu.';
+  else nx.innerHTML = 'Đang chuyển: <b>' + STAGE_CARDS[Math.floor(t)].title.split(':')[0] + '</b> → <b>' + STAGE_CARDS[Math.floor(t) + 1].title.split(':')[0] + '</b>';
+}
+
+function syncUI() {
+  slider.value = S.t;
+  const r = Math.round(S.t);
+  stageBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === r && Math.abs(S.t - r) < 0.5)));
+  playBtn.textContent = S.playing ? '❚❚ Tạm dừng' : (S.t >= 2.999 ? '↻ Xem lại' : '▶ Phát');
+  setCard(S.t);
+  drawEnergy(S.t);
+}
+
+stageBtns.forEach(b => b.addEventListener('click', () => { S.playing = false; S.target = +b.dataset.k; }));
+playBtn.addEventListener('click', () => {
+  if (S.playing) { S.playing = false; return; }
+  if (S.t >= 2.999) S.t = 0;
+  S.target = null; S.playing = true; S.dwell = Math.abs(S.t - Math.round(S.t)) < 1e-3 ? 0.4 : 0;
+});
+const goNext = () => { S.playing = false; S.target = Math.min(3, Math.floor((S.target ?? S.t) + 1e-3) + 1); };
+const goPrev = () => { S.playing = false; S.target = Math.max(0, Math.ceil((S.target ?? S.t) - 1e-3) - 1); };
+$('#next').addEventListener('click', goNext);
+$('#prev').addEventListener('click', goPrev);
+slider.addEventListener('input', () => { S.playing = false; S.target = null; S.t = +slider.value; });
+document.addEventListener('keydown', ev => {
+  if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLButtonElement) return;
+  if (ev.code === 'Space') { ev.preventDefault(); playBtn.click(); }
+  else if (ev.key === 'ArrowRight') goNext();
+  else if (ev.key === 'ArrowLeft') goPrev();
+});
+$('#optArrows').addEventListener('change', e => showArrows = e.target.checked);
+$('#optLabels').addEventListener('change', e => labelRenderer.domElement.hidden = !e.target.checked);
+$('#optRotate').addEventListener('change', e => controls.autoRotate = e.target.checked);
+$('#optH').addEventListener('change', e => showH = e.target.checked);
+$('#optBloom').addEventListener('change', e => bloomOn = e.target.checked);
+
+/* energy diagram */
+const KX = [0, 0.5, 1, 1.5, 2, 2.5, 3];
+const KE = [0.40, 0.76, 0.52, 0.95, 0.66, 0.75, 0.16];
+function energyAt(x) {
+  const i = Math.min(5, Math.floor(x / 0.5)), u = (x - KX[i]) / 0.5;
+  return KE[i] + (KE[i + 1] - KE[i]) * (1 - Math.cos(Math.PI * u)) / 2;
+}
+const css = getComputedStyle(document.documentElement);
+const tok = n => css.getPropertyValue(n).trim();
+const ec = $('#energy'), ex = ec.getContext('2d');
+function drawEnergy(t) {
+  const r = ec.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, 2);
+  if (!r.width) return;
+  const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (ec.width !== W || ec.height !== H) { ec.width = W; ec.height = H; }
+  ex.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = r.width, h = r.height, L = 14, R = 14, T = 22, B = 26;
+  const X = x => L + (x / 3) * (w - L - R), Y = e => T + (1 - e) * (h - T - B);
+  ex.clearRect(0, 0, w, h);
+  ex.strokeStyle = tok('--line'); ex.lineWidth = 1;
+  ex.beginPath(); ex.moveTo(L, h - B + 6); ex.lineTo(w - R, h - B + 6); ex.stroke();
+  ex.font = '500 10px ' + tok('--f-mono');
+  ex.fillStyle = tok('--muted'); ex.textAlign = 'right';
+  ex.fillText('tọa độ phản ứng →', w - R, h - 4);
+  // curve
+  const grad = ex.createLinearGradient(L, 0, w - R, 0);
+  grad.addColorStop(0, tok('--cyan')); grad.addColorStop(0.33, tok('--amber'));
+  grad.addColorStop(0.66, tok('--magenta')); grad.addColorStop(1, tok('--lime'));
+  ex.save(); ex.shadowColor = tok('--magenta'); ex.shadowBlur = 10;
+  ex.strokeStyle = grad; ex.lineWidth = 2.5; ex.beginPath();
+  for (let x = 0; x <= 3.0001; x += 0.02) { const px = X(x), py = Y(energyAt(x)); x === 0 ? ex.moveTo(px, py) : ex.lineTo(px, py); }
+  ex.stroke(); ex.restore();
+  // labels
+  ex.textAlign = 'center'; ex.fillStyle = tok('--muted');
+  [['TS₁', 0.5], ['TS₂', 1.5], ['TS₃', 2.5]].forEach(([s, x]) => ex.fillText(s, X(x), Y(energyAt(x)) - 8));
+  ex.fillStyle = tok('--fg');
+  [['đầu', 0], ['S⁺', 1], ['C⁺', 2], ['SP', 3]].forEach(([s, x]) => {
+    ex.textAlign = x === 0 ? 'left' : x === 3 ? 'right' : 'center';
+    ex.fillText(s, x === 0 ? L : x === 3 ? w - R : X(x), Math.min(h - B - 2, Y(energyAt(x)) + 16));
+  });
+  ex.textAlign = 'center'; ex.fillStyle = tok('--amber');
+  ex.fillText('chậm', X(1.5), Y(energyAt(1.5)) - 19 < 9 ? 9 : Y(energyAt(1.5)) - 19);
+  // marker
+  const mx = X(t), my = Y(energyAt(t));
+  ex.save(); ex.shadowColor = tok('--fg'); ex.shadowBlur = 14;
+  ex.fillStyle = tok('--fg'); ex.beginPath(); ex.arc(mx, my, 5, 0, Math.PI * 2); ex.fill(); ex.restore();
+  ex.strokeStyle = tok('--fg'); ex.globalAlpha = 0.25; ex.setLineDash([3, 4]);
+  ex.beginPath(); ex.moveTo(mx, my + 7); ex.lineTo(mx, h - B + 6); ex.stroke();
+  ex.setLineDash([]); ex.globalAlpha = 1;
+}
+
+/* hover / click */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tip = $('#tip');
+let downAt = null, focusTo = null;
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(atomMeshes.filter(m => m.visible), false)[0];
+  return hit ? { a: hit.object.userData.atom, x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width } : null;
+}
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse') return;
+  const p = pick(ev);
+  if (!p) { tip.hidden = true; return; }
+  showTip(p);
+});
+function showTip(p) {
+  const col = hex(EL[p.a.el].color);
+  tip.style.setProperty('--c', col);
+  tip.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = (p.a.label || p.a.el) + ' ';
+  tip.append(b, document.createTextNode(p.a.info || ''));
+  tip.hidden = false;
+  const left = Math.min(p.x + 14, p.w - 270);
+  tip.style.left = Math.max(8, left) + 'px'; tip.style.top = (p.y + 14) + 'px';
+}
+renderer.domElement.addEventListener('pointerleave', () => tip.hidden = true);
+renderer.domElement.addEventListener('pointerdown', ev => downAt = [ev.clientX, ev.clientY]);
+renderer.domElement.addEventListener('pointerup', ev => {
+  if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5) return;
+  const p = pick(ev);
+  if (!p) return;
+  showTip(p);
+  focusTo = p.a;
+});
+
+function fitCamera() {
+  const asp = camera.aspect || 1;
+  const dist = asp >= 1.15 ? 17 : 17 * 1.15 / Math.max(asp, 0.45);
+  camera.position.set(dist * 0.18, dist * 0.22, dist);
+  controls.target.set(0, 0, 0);
+  focusTo = null;
+}
+$('#reset').addEventListener('click', fitCamera);
+
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h); labelRenderer.setSize(w, h);
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  drawEnergy(S.t);
+}
+new ResizeObserver(resize).observe(host);
+new ResizeObserver(() => drawEnergy(S.t)).observe(ec);
+resize(); fitCamera();
+
+const clock = new THREE.Clock();
+let lastT = -1;
+const _ft = new THREE.Vector3();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
+  advance(dt);
+  updateScene(now);
+  if (focusTo) {
+    focusTo.mesh.getWorldPosition(_ft);
+    controls.target.lerp(_ft, 0.08);
+    if (controls.target.distanceTo(_ft) < 0.01) focusTo = null;
+  }
+  controls.update();
+  if (S.t !== lastT || S.playing) { lastT = S.t; syncUI(); }
+  if (bloomOn) composer.render(); else renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+syncUI();
+frame();
+document.fonts?.ready.then(() => drawEnergy(S.t));
+</script>
+
+</html>
